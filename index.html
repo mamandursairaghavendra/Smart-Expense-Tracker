@@ -1,0 +1,254 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Expense Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="page-bg"></div>
+  <main class="app-shell">
+
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">PERSONAL FINANCE • CLOUD PROJECT</p>
+        <h1>Smart Expense Tracker</h1>
+        <p class="subtitle">Know where your money goes.</p>
+      </div>
+      <div class="account-area">
+        <span id="user-label" class="user-label">Not signed in</span>
+        <button id="signout-btn" class="button button-quiet hidden" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <section id="setup-notice" class="notice">
+      <strong>First-time setup required</strong>
+      <p>Enter your Supabase Project URL and publishable key in <code>script.js</code>, then configure your database. Do not paste a service-role key here.</p>
+    </section>
+
+    <section id="auth-card" class="panel auth-panel">
+      <div>
+        <p class="eyebrow">YOUR ACCOUNT</p>
+        <h2>Sign in or create an account</h2>
+        <p class="muted">Each account can access only its own transactions.</p>
+      </div>
+
+      <form id="auth-form" class="auth-form">
+        <label>Email
+          <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </label>
+        <label>Password
+          <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required>
+        </label>
+        <div class="button-row">
+          <button class="button button-primary" type="submit" data-auth-mode="signin">Sign in</button>
+          <button class="button button-secondary" type="button" id="signup-btn">Create account</button>
+        </div>
+        <p id="auth-message" class="form-message" role="status"></p>
+      </form>
+    </section>
+
+    <div id="app-content" class="hidden">
+
+      <section class="summary-grid">
+        <article class="summary-card budget-card">
+          <span class="summary-label">Fixed monthly budget</span>
+          <strong id="budget-value">₹10,000</strong>
+          <span class="summary-foot">Default project budget (not editable)</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Total income added</span>
+          <strong id="income-value">₹0</strong>
+          <span class="summary-foot">Income transactions</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Total expenses</span>
+          <strong id="expense-value">₹0</strong>
+          <span class="summary-foot">All recorded expense transactions</span>
+        </article>
+
+        <article class="summary-card balance-card">
+          <span class="summary-label">Available balance</span>
+          <strong id="balance-value">₹10,000</strong>
+          <span id="balance-caption" class="summary-foot">Budget + income − expenses</span>
+        </article>
+      </section>
+
+      <section class="panel" id="monthly-report-panel">
+        <h2>Monthly Expense Summary</h2>
+        <p class="muted">Generate a cloud-based summary of your transactions for this month.</p>
+        <button class="button button-primary" id="monthly-report-btn" type="button">
+          Generate Monthly Summary
+        </button>
+        <p id="monthly-report-status" role="status"></p>
+        <div id="monthly-report-results" class="hidden">
+          <p>Total income: <strong id="report-income">₹0.00</strong></p>
+          <p>Total expenses: <strong id="report-expenses">₹0.00</strong></p>
+          <p>Net balance: <strong id="report-balance">₹0.00</strong></p>
+          <p>Expense transactions: <strong id="report-count">0</strong></p>
+          <h3>Spending by category</h3>
+          <ul id="report-categories"></ul>
+        </div>
+      </section>
+
+      <section id="warning-banner" class="warning-banner hidden" role="alert">
+        <strong>Insufficient funds.</strong>
+        This expense is greater than your available balance. Reduce the amount or add income first.
+      </section>
+
+      <section class="main-grid">
+        <article class="panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">NEW ENTRY</p>
+              <h2>Add transaction</h2>
+            </div>
+            <span class="round-icon">＋</span>
+          </div>
+
+          <form id="transaction-form" class="transaction-form">
+            <label>Transaction type
+              <select id="transaction-type" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </label>
+
+            <label>Amount (₹)
+              <input id="amount" type="number" min="0.01" step="0.01" placeholder="e.g. 250" required>
+            </label>
+
+            <label>Category
+              <select id="category" required>
+                <option>Food</option>
+                <option>Travel</option>
+                <option>Education</option>
+                <option>Shopping</option>
+                <option>Bills</option>
+                <option>Health</option>
+                <option>Entertainment</option>
+                <option>Other</option>
+                <option>Salary</option>
+                <option>Allowance</option>
+                <option>Refund</option>
+              </select>
+            </label>
+
+            <label>Description <span class="muted">(optional)</span>
+              <input id="description" type="text" maxlength="120" placeholder="No description">
+            </label>
+
+            <label>Receipt image <span class="muted">(optional, expenses only)</span>
+              <input id="receipt-file" type="file" accept="image/jpeg,image/png,image/webp">
+              <span class="muted">JPG, PNG, or WebP; maximum 2 MB. Stored privately in cloud storage.</span>
+            </label>
+
+            <button class="button button-primary button-wide" type="submit">＋ Add transaction</button>
+            <p id="transaction-message" class="form-message" role="status"></p>
+          </form>
+        </article>
+
+        <article class="panel chart-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">SPENDING BREAKDOWN</p>
+              <h2>Expenses by category</h2>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="category-chart" aria-label="Expenses by category chart"></canvas>
+          </div>
+          <p id="chart-empty" class="muted empty-chart">Add an expense to see the category chart.</p>
+        </article>
+      </section>
+
+      <section class="panel" id="notifications-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CLOUD ALERTS</p>
+            <h2>Notifications</h2>
+            <p class="muted">Your recent expense alerts.</p>
+          </div>
+          <button class="button button-secondary" id="refresh-notifications-btn" type="button">
+            Refresh
+          </button>
+        </div>
+        <p id="notification-status" class="form-message" role="status">
+          Notifications will appear here.
+        </p>
+        <ul id="notification-list" class="notification-list"></ul>
+      </section>
+
+      <section class="panel history-panel">
+        <div class="section-heading history-heading">
+          <div>
+            <p class="eyebrow">YOUR RECORDS</p>
+            <h2>Transaction history</h2>
+            <p class="muted">Your records are stored in the cloud database.</p>
+          </div>
+
+          <div class="history-actions">
+            <input
+              id="search-input"
+              class="search-input"
+              type="search"
+              placeholder="Search transactions…"
+              aria-label="Search transactions"
+            >
+
+            <button
+              id="export-csv-btn"
+              class="button button-secondary"
+              type="button"
+            >
+              Download CSV
+            </button>
+
+            <button
+              id="reset-btn"
+              class="button button-danger-outline"
+              type="button"
+            >
+              Reset history
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Date</th>
+                <th class="number-cell">Amount</th>
+                <th>Receipt</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="transaction-list"></tbody>
+          </table>
+        </div>
+
+        <p id="history-empty" class="empty-state">
+          No transactions yet. Add your first transaction above.
+        </p>
+      </section>
+
+      <footer class="footer-note">
+        Cloud Architecture and Design • Supabase Auth + PostgreSQL + Storage • Demo budget: ₹10,000
+      </footer>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="script.js"></script>
+</body>
+</html>
